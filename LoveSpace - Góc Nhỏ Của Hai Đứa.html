@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LoveSpace - Góc Nhỏ Của Hai Đứa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Quicksand & Inter cho nét mềm mại dễ thương -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Quicksand', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FFF9F5',
+                        blush: '#FFEBF0',
+                        roseSoft: '#FFCAD4',
+                        roseAccent: '#FF758F',
+                        roseDeep: '#C9184A',
+                        textDark: '#593A40',
+                        textMuted: '#9E7B82'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FFF9F5;
+            color: #593A40;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Thanh trượt tình cảm tùy chỉnh */
+        input[type=range].love-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 12px;
+            border-radius: 999px;
+            background: #FFEBF0;
+            outline: none;
+            border: 1px solid #FFCAD4;
+        }
+        input[type=range].love-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #FF758F;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(255, 117, 143, 0.5);
+            border: 2px solid #fff;
+            transition: transform 0.15s ease;
+        }
+        input[type=range].love-slider::-webkit-slider-thumb:active {
+            transform: scale(1.2);
+        }
+        /* Hiệu ứng rơi theo sự kiện */
+        .floating-particle {
+            position: fixed;
+            top: -10%;
+            pointer-events: none;
+            z-index: 40;
+            animation: fall linear infinite;
+            opacity: 0.7;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-10vh) rotate(0deg); }
+            100% { transform: translateY(110vh) rotate(360deg); }
+        }
+        /* Ẩn thanh cuộn nhưng vẫn cuộn được */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="font-sans min-h-screen flex flex-col">
+
+    <!-- Container chứa hiệu ứng mùa lễ hội -->
+    <div id="event-effects"></div>
+
+    <!-- Hộp thông báo Toast thay cho alert() -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-textDark text-white px-5 py-2.5 rounded-full text-sm font-medium shadow-lg transition-all duration-300 opacity-0 pointer-events-none"></div>
+
+    <!-- MÀN HÌNH ĐĂNG NHẬP / TẠO PHÒNG -->
+    <div id="auth-screen" class="fixed inset-0 z-50 bg-cream flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-xl border border-blush">
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-blush rounded-full flex items-center justify-center mx-auto mb-3 text-roseAccent text-3xl shadow-inner">
+                    <i class="fa-solid fa-heart"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-roseDeep">LoveSpace</h1>
+                <p class="text-sm text-textMuted mt-1">Góc nhỏ bí mật dành riêng cho hai đứa</p>
+            </div>
+
+            <!-- Tabs Tạo phòng / Vào phòng -->
+            <div class="flex bg-blush p-1 rounded-2xl mb-5">
+                <button onclick="switchAuthTab('create')" id="tab-create" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-white text-roseDeep shadow-sm transition-all">Tạo phòng mới</button>
+                <button onclick="switchAuthTab('join')" id="tab-join" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-textMuted transition-all">Vào phòng đã có</button>
+            </div>
+
+            <!-- Form Tạo phòng -->
+            <form id="form-create" onsubmit="handleAuth(event, 'create')" class="space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Email của bạn</label>
+                    <input type="email" id="create-email" required placeholder="yeu@example.com" class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Mã phòng bí mật (Đưa cho người ấy)</label>
+                    <input type="text" id="create-code" required placeholder="Ví dụ: LOVE2026" class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm uppercase">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Tên hiển thị của bạn</label>
+                    <input type="text" id="create-name" required placeholder="Anh / Em / Biệt danh..." class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Ngày tháng năm sinh</label>
+                    <input type="date" id="create-dob" required class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm">
+                </div>
+                <button type="submit" class="w-full mt-4 bg-gradient-to-r from-roseAccent to-roseDeep text-white font-bold py-3 rounded-2xl shadow-md hover:opacity-95 transition">Tạo phòng & Bắt đầu ❤️</button>
+            </form>
+
+            <!-- Form Vào phòng -->
+            <form id="form-join" onsubmit="handleAuth(event, 'join')" class="space-y-3 hidden">
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Mã phòng (Do người ấy cung cấp)</label>
+                    <input type="text" id="join-code" required placeholder="Nhập mã phòng..." class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm uppercase">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Tên hiển thị của bạn</label>
+                    <input type="text" id="join-name" required placeholder="Anh / Em / Biệt danh..." class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-textMuted ml-1">Ngày tháng năm sinh</label>
+                    <input type="date" id="join-dob" required class="w-full mt-1 px-4 py-2.5 rounded-2xl bg-cream border border-roseSoft focus:border-roseAccent outline-none text-sm">
+                </div>
+                <button type="submit" class="w-full mt-4 bg-gradient-to-r from-roseAccent to-roseDeep text-white font-bold py-3 rounded-2xl shadow-md hover:opacity-95 transition">Vào phòng ngay 💕</button>
+            </form>
+            <p class="text-[11px] text-center text-textMuted mt-4">Đăng nhập sẽ được ghi nhớ tự động cho đến khi bạn bấm Đăng xuất.</p>
+        </div>
+    </div>
+
+    <!-- ỨNG DỤNG CHÍNH -->
+    <div id="main-app" class="hidden flex-1 flex flex-col max-w-2xl w-full mx-auto bg-cream shadow-sm min-h-screen pb-20">
+        
+        <!-- Header cố định -->
+        <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-blush px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-heart text-roseAccent text-xl animate-pulse"></i>
+                <div>
+                    <h2 class="font-bold text-roseDeep text-base leading-tight">LoveSpace</h2>
+                    <p class="text-[11px] text-textMuted">Phòng: <span id="display-room-code" class="font-bold text-textDark"></span></p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Chọn chủ đề sự kiện -->
+                <select id="theme-selector" onchange="changeEventTheme(this.value)" class="text-xs bg-blush text-roseDeep font-semibold px-2.5 py-1.5 rounded-full border border-roseSoft outline-none">
+                    <option value="default">🌸 Mặc định</option>
+                    <option value="christmas">🎄 Giáng sinh</option>
+                    <option value="tet">🧧 Tết</option>
+                    <option value="valentine">💖 Valentine</option>
+                    <option value="white_valentine">🤍 Valentine Trắng</option>
+                    <option value="halloween">🎃 Halloween</option>
+                </select>
+                <!-- Ví LC nhanh -->
+                <button onclick="switchPage('shop')" class="bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-coins text-amber-500"></i> <span id="header-lc">0</span> LC
+                </button>
+            </div>
+        </header>
+
+        <!-- NỘI DUNG CÁC TRANG -->
+        <main class="flex-1 p-4 space-y-4">
+
+            <!-- ================= TRANG 1: TRANG CHỦ (THANH TÌNH CẢM & HỒ SƠ) ================= -->
+            <section id="page-home" class="space-y-4">
+                
+                <!-- Card Hai Thanh Tình Cảm -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-blush">
+                    <h3 class="text-sm font-bold text-roseDeep mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-heart-pulse"></i> Thanh Tình Cảm Của Hai Đứa
+                    </h3>
+
+                    <!-- Thanh của TÔI -->
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-textDark" id="meter-me-name">Bạn</span>
+                            <span id="meter-me-status" class="text-xs font-bold text-roseAccent bg-blush px-2.5 py-0.5 rounded-full">Yêu rất nhiều</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <!-- Trái tim hiển thị % -->
+                            <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-heart text-5xl text-roseAccent drop-shadow-sm"></i>
+                                <span id="meter-me-val" class="absolute text-white text-xs font-bold mt-1">100%</span>
+                            </div>
+                            <input type="range" id="slider-me" min="0" max="100" step="1" value="100" class="love-slider" oninput="updateLoveMeter('me', this.value)">
+                        </div>
+                    </div>
+
+                    <!-- Thanh của NGƯỜI ẤY -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-textDark" id="meter-partner-name">Người ấy</span>
+                            <span id="meter-partner-status" class="text-xs font-bold text-pink-500 bg-pink-50 px-2.5 py-0.5 rounded-full">Yêu rất nhiều</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="relative w-14 h-14 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-heart text-5xl text-pink-400 drop-shadow-sm"></i>
+                                <span id="meter-partner-val" class="absolute text-white text-xs font-bold mt-1">100%</span>
+                            </div>
+                            <input type="range" id="slider-partner" min="0" max="100" step="1" value="100" class="love-slider opacity-70 cursor-not-allowed" disabled>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Hồ Sơ & Trạng Thái Của Hai Đứa -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Hồ sơ Tôi -->
+                    <div class="bg-white rounded-3xl p-4 shadow-sm border border-blush flex flex-col gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="relative">
+                                <img id="avatar-me" src="https://placehold.co/100x100/FFEBF0/C9184A?text=ME" class="w-14 h-14 rounded-full object-cover border-2 border-roseSoft cursor-pointer" onclick="document.getElementById('upload-avatar-me').click()">
+                                <input type="file" id="upload-avatar-me" accept="image/*" class="hidden" onchange="handleAvatarUpload(event, 'me')">
+                                <!-- Chấm trạng thái hoạt động -->
+                                <span id="online-dot-me" class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full" title="Đang hoạt động"></span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 id="profile-me-name" class="font-bold text-sm truncate">Tôi</h4>
+                                <p id="profile-me-dob" class="text-[11px] text-textMuted">Chưa cập nhật ngày sinh</p>
+                            </div>
+                            <button onclick="openProfileModal()" class="text-roseAccent bg-blush p-2 rounded-full text-xs"><i class="fa-solid fa-pen"></i></button>
+                        </div>
+                        <!-- Thanh trạng thái 50 ký tự -->
+                        <div>
+                            <input type="text" id="status-msg-me" maxlength="50" placeholder="Trạng thái hiện tại (max 50 chữ)..." class="w-full text-xs bg-cream px-3 py-2 rounded-xl border border-blush outline-none focus:border-roseAccent" onchange="saveStatusMsg(this.value)">
+                        </div>
+                        <div class="text-xs space-y-1 text-textDark bg-cream/60 p-2.5 rounded-2xl">
+                            <p><span class="font-semibold text-roseDeep">Cung:</span> <span id="info-me-zodiac">Trống</span></p>
+                            <p><span class="font-semibold text-roseDeep">Sở thích:</span> <span id="info-me-like">Trống</span></p>
+                            <p><span class="font-semibold text-roseDeep">Sở ghét:</span> <span id="info-me-dislike">Trống</span></p>
+                            <p><span class="font-semibold text-roseDeep">Ước mơ:</span> <span id="info-me-dream">Trống</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Hồ sơ Người Ấy -->
+                    <div class="bg-white rounded-3xl p-4 shadow-sm border border-blush flex flex-col gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="relative">
+                                <img id="avatar-partner" src="https://placehold.co/100x100/FFEBF0/C9184A?text=LOVE" class="w-14 h-14 rounded-full object-cover border-2 border-roseSoft cursor-pointer" onclick="document.getElementById('upload-avatar-partner').click()">
+                                <input type="file" id="upload-avatar-partner" accept="image/*" class="hidden" onchange="handleAvatarUpload(event, 'partner')">
+                                <!-- Chấm trạng thái hoạt động -->
+                                <span id="online-dot-partner" class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-gray-400 border-2 border-white rounded-full" title="Ngoại tuyến"></span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <h4 id="profile-partner-name" class="font-bold text-sm truncate">Người ấy</h4>
+                                <p id="profile-partner-dob" class="text-[11px] text-textMuted">Đang chờ vào phòng...</p>
+                            </div>
+                        </div>
+                        <div class="text-xs bg-blush/50 px-3 py-2 rounded-xl italic text-textDark" id="status-msg-partner">
+                            "Nhớ bạn quá đi mất..."
+                        </div>
+                        <div class="text-xs space-y-1 text-textDark bg-cream/60 p-2.5 rounded-2xl">
+                            <p><span class="font-semibold text-roseDeep">Cung:</span> <span id="info-partner-zodiac">Trống</span></p>
+                            <p><span class="font-semibold text-roseDeep">Sở thích:</span> <span id="info-partner-like">Trống</span></p>
+                            <p><span class="font-semibold text-roseDeep">Sở ghét:</span> <span id="info-partner-dislike">Trống</span></p>
+                            <p><span class="font-semibold text-roseDeep">Ước mơ:</span> <span id="info-partner-dream">Trống</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nút điểm danh nhận 100 LC -->
+                <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-3xl p-4 flex items-center justify-between">
+                    <div>
+                        <h4 class="font-bold text-sm text-amber-800">Điểm danh hằng ngày</h4>
+                        <p class="text-xs text-amber-700">Cả hai nhận ngay +100 LC mỗi ngày!</p>
+                    </div>
+                    <button id="btn-checkin" onclick="dailyCheckIn()" class="bg-amber-500 text-white font-bold text-xs px-4 py-2.5 rounded-2xl shadow-sm active:scale-95 transition">
+                        Nhận +100 LC
+                    </button>
+                </div>
+
+                <!-- Nút Đăng xuất -->
+                <button onclick="logout()" class="w-full py-2.5 text-xs font-semibold text-textMuted hover:text-roseDeep transition">
+                    <i class="fa-solid fa-right-from-bracket mr-1"></i> Đăng xuất khỏi phòng
+                </button>
+            </section>
+
+            <!-- ================= TRANG 2: HỘP TIN NHẮN (CHAT) ================= -->
+            <section id="page-chat" class="hidden flex flex-col h-[calc(100vh-145px)] bg-white rounded-3xl shadow-sm border border-blush overflow-hidden">
+                <div class="px-4 py-2.5 border-b border-blush flex items-center justify-between bg-blush/30">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 bg-green-500 rounded-full"></span>
+                        <span class="text-xs font-bold text-roseDeep">Hộp thư riêng tư</span>
+                    </div>
+                    <button onclick="requestNotificationPermission()" class="text-[11px] bg-white border border-roseSoft text-roseAccent px-2.5 py-1 rounded-full font-semibold">
+                        <i class="fa-regular fa-bell mr-1"></i> Bật thông báo
+                    </button>
+                </div>
+
+                <!-- Khung tin nhắn -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 bg-cream/40">
+                    <!-- Tin nhắn sẽ được render bằng JS -->
+                </div>
+
+                <!-- Thanh nhập tin nhắn -->
+                <div class="p-2.5 border-t border-blush bg-white flex items-center gap-2">
+                    <button onclick="document.getElementById('chat-img-upload').click()" class="w-9 h-9 rounded-full bg-blush text-roseAccent flex items-center justify-center shrink-0">
+                        <i class="fa-regular fa-image"></i>
+                    </button>
+                    <input type="file" id="chat-img-upload" accept="image/*" class="hidden" onchange="sendChatImage(event)">
+
+                    <button id="btn-record" onclick="toggleAudioRecord()" class="w-9 h-9 rounded-full bg-blush text-roseAccent flex items-center justify-center shrink-0 transition">
+                        <i class="fa-solid fa-microphone"></i>
+                    </button>
+
+                    <input type="text" id="chat-input" placeholder="Nhắn gì đó yêu thương..." class="flex-1 bg-cream px-4 py-2 rounded-full text-sm border border-blush outline-none focus:border-roseAccent" onkeypress="if(event.key==='Enter') sendChatMessage()">
+
+                    <button onclick="sendChatMessage()" class="w-9 h-9 rounded-full bg-roseAccent text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= TRANG 3: THƯ VIỆN KỶ NIỆM (KHÔNG VIỀN) ================= -->
+            <section id="page-gallery" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-roseDeep">Góc Kỷ Niệm Chung</h3>
+                    <button onclick="document.getElementById('gallery-upload').click()" class="bg-roseAccent text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-sm">
+                        <i class="fa-solid fa-plus mr-1"></i> Thêm ảnh
+                    </button>
+                    <input type="file" id="gallery-upload" accept="image/*" class="hidden" onchange="addGalleryImage(event)">
+                </div>
+                <p class="text-xs text-textMuted">Những bức ảnh đẹp nhất của hai đứa, được trưng bày tràn viền cực xinh.</p>
+                
+                <!-- Lưới ảnh KHÔNG VIỀN xung quanh -->
+                <div id="gallery-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                    <!-- Ảnh được render bằng JS -->
+                </div>
+            </section>
+
+            <!-- ================= TRANG 4: LỊCH & ĐẾM NGƯỢC ================= -->
+            <section id="page-calendar" class="hidden space-y-4">
+                <div class="bg-white rounded-3xl p-4 shadow-sm border border-blush">
+                    <h3 class="text-sm font-bold text-roseDeep mb-3"><i class="fa-regular fa-calendar-plus mr-1"></i> Thêm ngày kỷ niệm mới</h3>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="event-title" placeholder="Tên ngày (VD: Kỷ niệm 1 năm)" class="flex-1 bg-cream px-3 py-2 rounded-xl text-xs border border-blush outline-none">
+                        <input type="date" id="event-date" class="bg-cream px-3 py-2 rounded-xl text-xs border border-blush outline-none">
+                        <button onclick="addCustomEvent()" class="bg-roseAccent text-white text-xs font-bold px-4 py-2 rounded-xl">Lưu</button>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5" id="countdown-list">
+                    <!-- Danh sách đếm ngược -->
+                </div>
+            </section>
+
+            <!-- ================= TRANG 5: VÍ LC & CỬA HÀNG HẸN HÒ ================= -->
+            <section id="page-shop" class="hidden space-y-4">
+                <!-- Thẻ Ví LC -->
+                <div class="bg-gradient-to-br from-roseAccent to-roseDeep rounded-3xl p-5 text-white shadow-md">
+                    <p class="text-xs opacity-90">Ví LoveCoin (LC) của bạn</p>
+                    <h2 class="text-3xl font-bold mt-1 flex items-center gap-2">
+                        <i class="fa-solid fa-coins text-amber-300"></i> <span id="wallet-balance">0</span> LC
+                    </h2>
+                    <div class="flex justify-between items-center mt-4 pt-3 border-t border-white/20 text-xs">
+                        <span>Đã chi: <strong id="wallet-spent">0</strong> LC</span>
+                        <span>Thưởng mỗi ngày: <strong>+100 LC</strong></span>
+                    </div>
+                </div>
+
+                <!-- Mua 1 ngày của đối phương -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-blush space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-roseDeep"><i class="fa-solid fa-store mr-1"></i> Mua 1 ngày của người ấy</h3>
+                        <span class="bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full">500 LC</span>
+                    </div>
+                    <p class="text-xs text-textMuted">Chọn ngày và lên kế hoạch cho buổi hẹn hò. Khi đối phương đồng ý, họ sẽ nhận được 500 LC!</p>
+                    <input type="date" id="date-plan-day" class="w-full bg-cream px-3.5 py-2.5 rounded-xl text-xs border border-blush outline-none">
+                    <textarea id="date-plan-desc" rows="3" placeholder="Lên plan hẹn hò (VD: Sáng đi cafe, trưa ăn lẩu, tối đi xem phim...)" class="w-full bg-cream px-3.5 py-2.5 rounded-xl text-xs border border-blush outline-none"></textarea>
+                    <button onclick="buyDatePlan()" class="w-full bg-gradient-to-r from-amber-400 to-amber-500 text-white font-bold text-sm py-3 rounded-2xl shadow-sm active:scale-95 transition">
+                        Đặt lịch hẹn (500 LC)
+                    </button>
+                </div>
+
+                <!-- Danh sách đơn hẹn hò -->
+                <div class="space-y-2.5" id="date-orders-list">
+                    <!-- Render JS -->
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Thanh điều hướng dưới cùng (Mobile-first) -->
+        <nav class="fixed bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white/95 backdrop-blur-md border-t border-blush flex justify-around items-center py-2 px-1 z-40">
+            <button onclick="switchPage('home')" id="nav-home" class="nav-btn flex flex-col items-center text-roseAccent p-1.5">
+                <i class="fa-solid fa-house text-lg"></i>
+                <span class="text-[10px] font-bold mt-0.5">Trang chủ</span>
+            </button>
+            <button onclick="switchPage('chat')" id="nav-chat" class="nav-btn flex flex-col items-center text-textMuted p-1.5">
+                <i class="fa-solid fa-comment-dots text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">Tin nhắn</span>
+            </button>
+            <button onclick="switchPage('gallery')" id="nav-gallery" class="nav-btn flex flex-col items-center text-textMuted p-1.5">
+                <i class="fa-solid fa-images text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">Kỷ niệm</span>
+            </button>
+            <button onclick="switchPage('calendar')" id="nav-calendar" class="nav-btn flex flex-col items-center text-textMuted p-1.5">
+                <i class="fa-solid fa-calendar-heart text-lg fa-calendar-days"></i>
+                <span class="text-[10px] font-semibold mt-0.5">Lịch</span>
+            </button>
+            <button onclick="switchPage('shop')" id="nav-shop" class="nav-btn flex flex-col items-center text-textMuted p-1.5">
+                <i class="fa-solid fa-store text-lg"></i>
+                <span class="text-[10px] font-semibold mt-0.5">Cửa hàng</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Modal Chỉnh sửa Hồ sơ cá nhân -->
+    <div id="profile-modal" class="fixed inset-0 z-50 bg-black/40 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-xl space-y-3">
+            <h3 class="font-bold text-roseDeep text-base">Cập nhật hồ sơ của bạn</h3>
+            <input type="text" id="edit-zodiac" placeholder="Cung hoàng đạo (VD: Bạch Dương)" class="w-full bg-cream px-3 py-2 rounded-xl text-xs border border-blush outline-none">
+            <input type="text" id="edit-like" placeholder="Sở thích của bạn" class="w-full bg-cream px-3 py-2 rounded-xl text-xs border border-blush outline-none">
+            <input type="text" id="edit-dislike" placeholder="Sở ghét của bạn" class="w-full bg-cream px-3 py-2 rounded-xl text-xs border border-blush outline-none">
+            <input type="text" id="edit-dream" placeholder="Ước mơ của bạn" class="w-full bg-cream px-3 py-2 rounded-xl text-xs border border-blush outline-none">
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeProfileModal()" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-xs font-bold text-textMuted">Hủy</button>
+                <button onclick="saveProfileDetails()" class="flex-1 py-2.5 rounded-xl bg-roseAccent text-xs font-bold text-white">Lưu hồ sơ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kết nối Firebase SDK (Firestore & Auth) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Cấu hình Firebase của bạn
+        const firebaseConfig = {
+            apiKey: "AIzaSyAon2WpLaleZknnItlP3PHwjIFZwMs-nMU",
+            authDomain: "ourhomeloving.firebaseapp.com",
+            projectId: "ourhomeloving",
+            storageBucket: "ourhomeloving.firebasestorage.app",
+            messagingSenderId: "1012896880068",
+            appId: "1:1012896880068:web:829a5ad24eced06735c091",
+            measurementId: "G-GCJ044Z6ZS"
+        };
+
+        const fbApp = initializeApp(firebaseConfig);
+        const fbAuth = getAuth(fbApp);
+        const fbDb = getFirestore(fbApp);
+
+        // Đưa biến ra global để các hàm hiện có sử dụng
+        window.fbDb = fbDb;
+        window.fbAuth = fbAuth;
+        window.fbDoc = doc;
+        window.fbSetDoc = setDoc;
+        window.fbOnSnapshot = onSnapshot;
+        window.fbCollection = collection;
+        window.fbAddDoc = addDoc;
+
+        // Đăng nhập ẩn danh để đủ quyền đọc/ghi Firestore
+        signInAnonymously(fbAuth)
+            .then(() => {
+                window.fbReady = true;
+                if (window.appState && window.appState.loggedIn && window.startRoomSync) {
+                    window.startRoomSync(window.appState.roomCode);
+                }
+            })
+            .catch(err => console.error("Firebase Auth Error:", err));
+    </script>
+
+    <script>
+        // ================= TRẠNG THÁI ỨNG DỤNG (In-Memory + Tự nhớ phiên) =================
+        let appState = {
+            loggedIn: false,
+            roomCode: '',
+            userId: '',
+            me: {
+                name: 'Bạn', email: '', dob: '', zodiac: '', like: '', dislike: '', dream: '',
+                statusMsg: '', love: 100, avatar: 'https://placehold.co/100x100/FFEBF0/C9184A?text=ME',
+                lc: 500, spent: 0, lastCheckIn: ''
+            },
+            partner: {
+                name: 'Người ấy', dob: '2002-05-20', zodiac: 'Kim Ngưu', like: 'Trà sữa, đi dạo', dislike: 'Chờ đợi', dream: 'Đi du lịch cùng nhau',
+                statusMsg: 'Hôm nay thật tuyệt!', love: 100, avatar: 'https://placehold.co/100x100/FFEBF0/C9184A?text=LOVE',
+                online: false
+            },
+            messages: [
+                { sender: 'partner', type: 'text', content: 'Chào cậu, mừng cậu vào góc nhỏ của hai đứa mình nhé ❤️', time: '09:00' }
+            ],
+            gallery: [
+                'https://placehold.co/400x400/FFEBF0/C9184A?text=Ky+Niem+1',
+                'https://placehold.co/400x400/FFCAD4/593A40?text=Ky+Niem+2'
+            ],
+            customEvents: [],
+            dateOrders: []
+        };
+        window.appState = appState;
+
+        // ================= ĐỒNG BỘ THỜI GIAN THỰC THEO MÃ PHÒNG =================
+        let roomUnsub = null;
+        window.startRoomSync = function(roomCode) {
+            if (!window.fbReady || !roomCode || !window.fbAuth.currentUser) return;
+            const myUid = window.fbAuth.currentUser.uid;
+            appState.userId = myUid;
+
+            // Lưu thông tin của mình lên Firestore
+            syncMyDataToCloud();
+
+            // Lắng nghe dữ liệu phòng (cập nhật tức thì khi đối phương thay đổi)
+            const membersCol = window.fbCollection(window.fbDb, 'rooms', roomCode, 'members');
+            if (roomUnsub) roomUnsub();
+            roomUnsub = window.fbOnSnapshot(membersCol, (snapshot) => {
+                snapshot.forEach(docSnap => {
+                    const data = docSnap.data();
+                    if (docSnap.id !== myUid) {
+                        // Cập nhật hồ sơ, thanh tình cảm & chấm xanh online của đối phương
+                        appState.partner = {
+                            name: data.name || 'Người ấy',
+                            dob: data.dob || '',
+                            zodiac: data.zodiac || 'Trống',
+                            like: data.like || 'Trống',
+                            dislike: data.dislike || 'Trống',
+                            dream: data.dream || 'Trống',
+                            statusMsg: data.statusMsg || '',
+                            love: typeof data.love === 'number' ? data.love : 100,
+                            avatar: data.avatar || 'https://placehold.co/100x100/FFEBF0/C9184A?text=LOVE',
+                            online: !!data.online
+                        };
+                        updateUI();
+                    }
+                });
+            }, (error) => {
+                console.log("Firestore sync error:", error);
+            });
+        };
+
+        function syncMyDataToCloud() {
+            if (!window.fbReady || !appState.roomCode || !window.fbAuth.currentUser) return;
+            const myUid = window.fbAuth.currentUser.uid;
+            const ref = window.fbDoc(window.fbDb, 'rooms', appState.roomCode, 'members', myUid);
+            window.fbSetDoc(ref, {
+                ...appState.me,
+                online: appState.loggedIn,
+                updatedAt: Date.now()
+            }, { merge: true }).catch(err => console.log("Sync error:", err));
+        }
+
+        // Báo offline khi người dùng tắt tab / thoát web
+        window.addEventListener('beforeunload', () => {
+            if (window.fbReady && appState.roomCode && window.fbAuth.currentUser) {
+                const ref = window.fbDoc(window.fbDb, 'rooms', appState.roomCode, 'members', window.fbAuth.currentUser.uid);
+                window.fbSetDoc(ref, { online: false }, { merge: true });
+            }
+        });
+        function enterApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('display-room-code').textContent = appState.roomCode;
+            updateUI();
+            if (window.startRoomSync) window.startRoomSync(appState.roomCode);
+        }
+
+        function logout() {
+            appState.loggedIn = false;
+            syncMyDataToCloud();
+            saveSession();
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            showToast('Đã đăng xuất khỏi phòng');
+        }
+
+        // ================= THANH TÌNH CẢM (LOVE METER) =================
+        function getLoveStatusText(val) {
+            val = Number(val);
+            if (val >= 90) return "Yêu rất nhiều";
+            if (val >= 65) return "Dỗi rồi đó";
+            if (val >= 40) return "Cảm thấy khó chịu";
+            if (val >= 20) return "Giận rồi đấy";
+            if (val >= 5) return "Rất rất giận";
+            return "Chúng ta cần nói chuyện";
+        }
+
+        function updateLoveMeter(who, val) {
+            if (who === 'partner') return; // Không cho phép tự kéo thanh tình cảm của đối phương
+            appState[who].love = Number(val);
+            document.getElementById(`meter-${who}-val`).textContent = val + '%';
+            document.getElementById(`meter-${who}-status`).textContent = getLoveStatusText(val);
+            saveSession();
+            syncMyDataToCloud();
+        }
+
+        // ================= HỒ SƠ & TRẠNG THÁI =================
+        function updateUI() {
+            // Tên & Thanh tình cảm
+            document.getElementById('meter-me-name').textContent = appState.me.name;
+            document.getElementById('profile-me-name').textContent = appState.me.name;
+            document.getElementById('profile-me-dob').textContent = appState.me.dob || 'Chưa cập nhật';
+            document.getElementById('slider-me').value = appState.me.love;
+            updateLoveMeter('me', appState.me.love);
+
+            document.getElementById('meter-partner-name').textContent = appState.partner.name;
+            document.getElementById('profile-partner-name').textContent = appState.partner.name;
+            document.getElementById('profile-partner-dob').textContent = appState.partner.dob;
+            document.getElementById('slider-partner').value = appState.partner.love;
+            document.getElementById('meter-partner-val').textContent = appState.partner.love + '%';
+            document.getElementById('meter-partner-status').textContent = getLoveStatusText(appState.partner.love);
+            // Ảnh đại diện & trạng thái
+            document.getElementById('avatar-me').src = appState.me.avatar;
+            document.getElementById('avatar-partner').src = appState.partner.avatar;
+            document.getElementById('status-msg-me').value = appState.me.statusMsg || '';
+            document.getElementById('info-me-zodiac').textContent = appState.me.zodiac || 'Trống';
+            document.getElementById('info-me-like').textContent = appState.me.like || 'Trống';
+            document.getElementById('info-me-dislike').textContent = appState.me.dislike || 'Trống';
+            document.getElementById('info-me-dream').textContent = appState.me.dream || 'Trống';
+
+            document.getElementById('info-partner-zodiac').textContent = appState.partner.zodiac;
+            document.getElementById('info-partner-like').textContent = appState.partner.like;
+            document.getElementById('info-partner-dislike').textContent = appState.partner.dislike;
+            document.getElementById('info-partner-dream').textContent = appState.partner.dream;
+
+            // Chấm online đối phương
+            const pDot = document.getElementById('online-dot-partner');
+            if (appState.partner.online) {
+                pDot.className = "absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full";
+            } else {
+                pDot.className = "absolute bottom-0 right-0 w-3.5 h-3.5 bg-gray-400 border-2 border-white rounded-full";
+            }
+
+            // Ví LC
+            document.getElementById('header-lc').textContent = appState.me.lc;
+            document.getElementById('wallet-balance').textContent = appState.me.lc;
+            document.getElementById('wallet-spent').textContent = appState.me.spent;
+        }
+
+        function handleAvatarUpload(e, who) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                appState[who].avatar = evt.target.result;
+                saveSession();
+                updateUI();
+                showToast('Đã cập nhật ảnh đại diện!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveStatusMsg(val) {
+            appState.me.statusMsg = val;
+            saveSession();
+            syncMyDataToCloud();
+            showToast('Đã cập nhật trạng thái!');
+        }
+
+        function openProfileModal() {
+            document.getElementById('edit-zodiac').value = appState.me.zodiac || '';
+            document.getElementById('edit-like').value = appState.me.like || '';
+            document.getElementById('edit-dislike').value = appState.me.dislike || '';
+            document.getElementById('edit-dream').value = appState.me.dream || '';
+            document.getElementById('profile-modal').classList.remove('hidden');
+            document.getElementById('profile-modal').classList.add('flex');
+        }
+        function closeProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+            document.getElementById('profile-modal').classList.remove('flex');
+        }
+        function saveProfileDetails() {
+            appState.me.zodiac = document.getElementById('edit-zodiac').value;
+            appState.me.like = document.getElementById('edit-like').value;
+            appState.me.dislike = document.getElementById('edit-dislike').value;
+            appState.me.dream = document.getElementById('edit-dream').value;
+            saveSession();
+            syncMyDataToCloud();
+            updateUI();
+            closeProfileModal();
+            showToast('Đã lưu thông tin hồ sơ!');
+        }
+
+        // ================= TIN NHẮN, ẢNH & GHI ÂM =================
+        function renderChat() {
+            const box = document.getElementById('chat-messages');
+            box.innerHTML = '';
+            appState.messages.forEach(m => {
+                const isMe = m.sender === 'me';
+                const div = document.createElement('div');
+                div.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+                let contentHtml = '';
+                if (m.type === 'text') {
+                    contentHtml = `<div class="px-3.5 py-2 rounded-2xl text-sm max-w-[80%] ${isMe ? 'bg-roseAccent text-white rounded-br-sm' : 'bg-white border border-blush text-textDark rounded-bl-sm'}">${m.content}</div>`;
+                } else if (m.type === 'image') {
+                    contentHtml = `<img src="${m.content}" class="max-w-[70%] rounded-2xl shadow-sm">`;
+                } else if (m.type === 'audio') {
+                    contentHtml = `<audio controls src="${m.content}" class="h-10 max-w-[220px]"></audio>`;
+                }
+                div.innerHTML = `${contentHtml}<span class="text-[10px] text-textMuted mt-0.5 px-1">${m.time}</span>`;
+                box.appendChild(div);
+            });
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const txt = input.value.trim();
+            if (!txt) return;
+            const now = new Date();
+            const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+            appState.messages.push({ sender: 'me', type: 'text', content: txt, time });
+            input.value = '';
+            saveSession();
+            renderChat();
+            triggerNotification('Tin nhắn mới từ ' + appState.me.name, txt);
+        }
+
+        function sendChatImage(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const now = new Date();
+                const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+                appState.messages.push({ sender: 'me', type: 'image', content: evt.target.result, time });
+                saveSession();
+                renderChat();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function toggleAudioRecord() {
+            const btn = document.getElementById('btn-record');
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                    mediaRecorder.onstop = () => {
+                        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const reader = new FileReader();
+                        reader.onload = evt => {
+                            const now = new Date();
+                            const time = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+                            appState.messages.push({ sender: 'me', type: 'audio', content: evt.target.result, time });
+                            saveSession();
+                            renderChat();
+                        };
+                        reader.readAsDataURL(blob);
+                    };
+                    mediaRecorder.start();
+                    isRecording = true;
+                    btn.className = "w-9 h-9 rounded-full bg-red-500 text-white flex items-center justify-center shrink-0 animate-pulse";
+                    showToast('Đang ghi âm... bấm lại để gửi');
+                } catch (err) {
+                    showToast('Trình duyệt không hỗ trợ hoặc chưa cấp quyền Micro');
+                }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                btn.className = "w-9 h-9 rounded-full bg-blush text-roseAccent flex items-center justify-center shrink-0";
+            }
+        }
+
+        function requestNotificationPermission() {
+            if (!("Notification" in window)) {
+                showToast("Thiết bị không hỗ trợ thông báo đẩy");
+                return;
+            }
+            Notification.requestPermission().then(perm => {
+                if (perm === "granted") showToast("Đã bật thông báo tin nhắn!");
+            });
+        }
+        function triggerNotification(title, body) {
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification(title, { body });
+            }
+        }
+
+        // ================= THƯ VIỆN KỶ NIỆM (KHÔNG VIỀN) =================
+        function renderGallery() {
+            const grid = document.getElementById('gallery-grid');
+            grid.innerHTML = '';
+            appState.gallery.forEach(src => {
+                const img = document.createElement('img');
+                img.src = src;
+                // Không viền, tràn khít đẹp mắt
+                img.className = "w-full aspect-square object-cover block border-0 m-0 p-0";
+                grid.appendChild(img);
+            });
+        }
+
+        function addGalleryImage(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                appState.gallery.unshift(evt.target.result);
+                saveSession();
+                renderGallery();
+                showToast('Đã thêm ảnh kỷ niệm mới!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ================= LỊCH & ĐẾM NGƯỢC =================
+        function getDaysUntil(month, day) {
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            let target = new Date(today.getFullYear(), month - 1, day);
+            if (target < today) target.setFullYear(today.getFullYear() + 1);
+            return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function renderCalendar() {
+            const list = document.getElementById('countdown-list');
+            const holidays = [
+                { name: 'Valentine Đỏ', m: 2, d: 14, icon: '💖' },
+                { name: 'Quốc tế Phụ nữ 8/3', m: 3, d: 8, icon: '🌷' },
+                { name: 'Valentine Trắng', m: 3, d: 14, icon: '🤍' },
+                { name: 'Phụ nữ Việt Nam 20/10', m: 10, d: 20, icon: '💐' },
+                { name: 'Giáng Sinh (Noel)', m: 12, d: 25, icon: '🎄' },
+                { name: 'Tết Dương Lịch', m: 1, d: 1, icon: '🎆' }
+            ];
+            list.innerHTML = '';
+            const allEvents = [];
+            if (appState.me.dob) {
+                const d = new Date(appState.me.dob);
+                allEvents.push({ name: 'Sinh nhật ' + appState.me.name, m: d.getMonth()+1, d: d.getDate(), icon: '🎂' });
+            }
+            holidays.forEach(h => allEvents.push(h));
+            appState.customEvents.forEach(ev => {
+                const d = new Date(ev.date);
+                allEvents.push({ name: ev.title, m: d.getMonth()+1, d: d.getDate(), icon: '✨' });
+            });
+
+            allEvents.sort((a,b) => getDaysUntil(a.m, a.d) - getDaysUntil(b.m, b.d));
+
+            allEvents.forEach(ev => {
+                const days = getDaysUntil(ev.m, ev.d);
+                const el = document.createElement('div');
+                el.className = "bg-white rounded-2xl p-3.5 border border-blush flex items-center justify-between shadow-sm";
+                el.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-2xl">${ev.icon}</span>
+                        <div>
+                            <h4 class="text-sm font-bold text-textDark">${ev.name}</h4>
+                            <p class="text-[11px] text-textMuted">Ngày ${ev.d}/${ev.m}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-lg font-bold text-roseAccent">${days}</span>
+                        <p class="text-[10px] text-textMuted">ngày nữa</p>
+                    </div>
+                `;
+                list.appendChild(el);
+            });
+        }
+
+        function addCustomEvent() {
+            const title = document.getElementById('event-title').value.trim();
+            const date = document.getElementById('event-date').value;
+            if (!title || !date) return showToast('Vui lòng nhập tên và ngày!');
+            appState.customEvents.push({ title, date });
+            document.getElementById('event-title').value = '';
+            saveSession();
+            renderCalendar();
+            showToast('Đã lưu ngày kỷ niệm mới!');
+        }
+
+        // ================= TIỀN TỆ LC & CỬA HÀNG HẸN HÒ =================
+        function dailyCheckIn() {
+            const today = new Date().toISOString().split('T')[0];
+            if (appState.me.lastCheckIn === today) {
+                return showToast('Hôm nay bạn đã điểm danh rồi!');
+            }
+            appState.me.lc += 100;
+            appState.me.lastCheckIn = today;
+            saveSession();
+            updateUI();
+            showToast('Điểm danh thành công! +100 LC');
+        }
+
+        function buyDatePlan() {
+            const day = document.getElementById('date-plan-day').value;
+            const desc = document.getElementById('date-plan-desc').value.trim();
+            if (!day || !desc) return showToast('Vui lòng chọn ngày và nhập plan hẹn hò!');
+            if (appState.me.lc < 500) return showToast('Bạn không đủ 500 LC. Hãy điểm danh mỗi ngày nhé!');
+
+            appState.me.lc -= 500;
+            appState.me.spent += 500;
+            appState.dateOrders.unshift({ id: Date.now(), day, desc, status: 'pending' });
+            document.getElementById('date-plan-desc').value = '';
+            saveSession();
+            updateUI();
+            renderShopOrders();
+            showToast('Đã gửi kế hoạch hẹn hò (500 LC)!');
+        }
+
+        function renderShopOrders() {
+            const list = document.getElementById('date-orders-list');
+            list.innerHTML = '';
+            appState.dateOrders.forEach(order => {
+                const el = document.createElement('div');
+                el.className = "bg-white rounded-2xl p-3.5 border border-blush shadow-sm space-y-2";
+                el.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-roseDeep"><i class="fa-regular fa-calendar mr-1"></i> Hẹn ngày ${order.day}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${order.status==='accepted' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">
+                            ${order.status==='accepted' ? 'Đã chốt kèo ❤️' : 'Đang chờ duyệt'}
+                        </span>
+                    </div>
+                    <p class="text-xs text-textDark">${order.desc}</p>
+                    ${order.status==='pending' ? `<button onclick="acceptDateOrder(${order.id})" class="w-full py-1.5 bg-green-500 text-white text-xs font-bold rounded-xl">Đối phương đồng ý (Nhận 500 LC)</button>` : ''}
+                `;
+                list.appendChild(el);
+            });
+        }
+
+        function acceptDateOrder(id) {
+            const order = appState.dateOrders.find(o => o.id === id);
+            if (order) {
+                order.status = 'accepted';
+                saveSession();
+                renderShopOrders();
+                showToast('Đã chốt lịch hẹn! Đối phương đã nhận được 500 LC.');
+            }
+        }
+
+        // ================= HIỆU ỨNG SỰ KIỆN =================
+        function changeEventTheme(theme) {
+            const container = document.getElementById('event-effects');
+            container.innerHTML = '';
+            const map = {
+                christmas: { char: '❄️', count: 18 },
+                tet: { char: '🧧', count: 12 },
+                valentine: { char: '💖', count: 15 },
+                white_valentine: { char: '🤍', count: 15 },
+                halloween: { char: '🎃', count: 12 }
+            };
+            const cfg = map[theme];
+            if (!cfg) return;
+            for (let i = 0; i < cfg.count; i++) {
+                const span = document.createElement('span');
+                span.className = 'floating-particle';
+                span.textContent = cfg.char;
+                span.style.left = Math.random() * 100 + 'vw';
+                span.style.fontSize = (14 + Math.random() * 16) + 'px';
+                span.style.animationDuration = (4 + Math.random() * 5) + 's';
+                span.style.animationDelay = Math.random() * 4 + 's';
+                container.appendChild(span);
+            }
+        }
+    </script>
+</body>
+</html>
